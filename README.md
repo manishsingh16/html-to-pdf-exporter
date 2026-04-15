@@ -263,23 +263,22 @@ async function download() {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dom-exporter/dist/dom-exporter.js"></script>
 <script>
-async function saveDietPlan() {
+async function saveData() {
   const { result, upload } = await DomExporter.exportPdfAndUpload(
     document.getElementById('diet-plan'),
     { pageSize: 'a4', filename: 'diet-plan.pdf' },
     {
-      url: '{{ route("admin.diet.save.file") }}',
+      url: '{{ route("route name") }}',
       fieldName: 'pdf_file',
       fields: {
         customer_id: '{{ $data["customer_id"] }}',
-        diet_id: '{{ $data["dietId"] }}',
         _token: '{{ csrf_token() }}',
       },
     }
   );
 
   if (upload.success) {
-    alert('Diet plan saved!');
+    alert('saved!');
   }
 }
 </script>
