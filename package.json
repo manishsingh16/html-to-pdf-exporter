@@ -1,0 +1,68 @@
+{
+  "name": "dom-exporter",
+  "version": "1.0.0",
+  "description": "Universal library to export HTML/DOM elements to PDF or Image, with optional server upload.",
+  "main": "dist/dom-exporter.cjs.js",
+  "module": "dist/dom-exporter.esm.js",
+  "browser": "dist/dom-exporter.umd.js",
+  "types": "dist/index.d.ts",
+
+  "unpkg": "dist/dom-exporter.umd.js",
+  "jsdelivr": "dist/dom-exporter.umd.js",
+
+  "files": [
+    "dist"
+  ],
+
+  "scripts": {
+    "build": "tsc && rollup -c",
+    "prepublishOnly": "npm run build",
+    "lint": "eslint src/",
+    "test": "jest"
+  },
+
+  "keywords": [
+    "html-to-pdf",
+    "html-to-image",
+    "dom-to-pdf",
+    "export-pdf",
+    "screenshot",
+    "html2canvas",
+    "jspdf",
+    "pdf-export",
+    "image-export",
+    "browser"
+  ],
+
+  "author": "Your Name <you@example.com>",
+
+  "license": "MIT",
+
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/dom-exporter.git"
+  },
+
+  "bugs": {
+    "url": "https://github.com/your-org/dom-exporter/issues"
+  },
+
+  "homepage": "https://github.com/your-org/dom-exporter#readme",
+
+  "peerDependencies": {
+    "html2canvas": ">=1.4.1",
+    "jspdf": ">=2.5.1"
+  },
+
+  "peerDependenciesMeta": {
+    "jspdf": {
+      "optional": true
+    }
+  },
+
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "rollup": "^3.0.0",
+    "jest": "^29.0.0"
+  }
+}

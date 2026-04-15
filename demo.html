@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>dom-exporter — Live Demo</title>
+
+  <!-- Peer dependencies -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+    :root {
+      --ink:     #0d0d0d;
+      --paper:   #f5f2eb;
+      --accent:  #e84b2e;
+      --muted:   #888;
+      --border:  #d8d4cb;
+      --code-bg: #1a1a1a;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    /* ── Header ─────────────────────────────────────────── */
+    header {
+      border-bottom: 2px solid var(--ink);
+      padding: 24px 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo {
+      font-family: 'Space Mono', monospace;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .logo span { color: var(--accent); }
+    .badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      background: var(--ink);
+      color: var(--paper);
+      padding: 4px 10px;
+      border-radius: 2px;
+    }
+
+    /* ── Layout ─────────────────────────────────────────── */
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: calc(100vh - 65px);
+    }
+
+    /* ── Controls panel ─────────────────────────────────── */
+    .controls {
+      border-right: 2px solid var(--ink);
+      padding: 40px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    h2 {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .field select, .field input {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.85rem;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 4px;
+      background: white;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .field select:focus, .field input:focus {
+      border-color: var(--ink);
+    }
+
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.88rem;
+    }
+    .checkbox-row input[type=checkbox] {
+      width: 16px; height: 16px;
+      accent-color: var(--accent);
+    }
+
+    /* Progress */
+    .progress-wrap {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .progress-wrap.active { display: flex; }
+    .progress-bar-bg {
+      height: 4px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 4px;
+      transition: width 0.3s ease;
+      width: 0%;
+    }
+    .progress-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    /* Buttons */
+    .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 12px 20px;
+      border: 2px solid var(--ink);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-primary {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .btn-primary:hover { background: var(--accent); border-color: var(--accent); }
+    .btn-outline {
+      background: transparent;
+      color: var(--ink);
+    }
+    .btn-outline:hover { background: var(--ink); color: var(--paper); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Output log */
+    .log {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.72rem;
+      background: var(--code-bg);
+      color: #7cfc93;
+      border-radius: 6px;
+      padding: 14px 16px;
+      min-height: 80px;
+      max-height: 140px;
+      overflow-y: auto;
+      line-height: 1.8;
+    }
+    .log .err { color: #ff6b6b; }
+
+    /* ── Preview panel ──────────────────────────────────── */
+    .preview-panel {
+      padding: 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* The exportable element */
+    #export-target {
+      background: white;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      padding: 36px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    }
+
+    .doc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 2px solid var(--ink);
+    }
+    .doc-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 1.3rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .doc-subtitle {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .doc-badge {
+      background: var(--accent);
+      color: white;
+      padding: 6px 12px;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border-radius: 3px;
+    }
+
+    .data-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .data-card {
+      padding: 16px;
+      border: 1.5px solid var(--border);
+      border-radius: 4px;
+    }
+    .data-card-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .data-card-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    .data-card-value.up { color: #2a9d5c; }
+    .data-card-value.down { color: var(--accent); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--ink);
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .status-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .status-pill.ok  { background: #d4f5e3; color: #2a9d5c; }
+    .status-pill.warn { background: #fff3cd; color: #b07d00; }
+    .status-pill.err  { background: #fde8e8; color: var(--accent); }
+
+    /* Code snippet */
+    .code-block {
+      background: var(--code-bg);
+      color: #e8e8e8;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.78rem;
+      padding: 20px;
+      border-radius: 6px;
+      line-height: 1.7;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .code-block .kw  { color: #f97dab; }
+    .code-block .fn  { color: #79d4f9; }
+    .code-block .str { color: #98e09a; }
+    .code-block .cm  { color: #666; }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .controls { border-right: none; border-bottom: 2px solid var(--ink); }
+      header { padding: 16px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">dom<span>-</span>exporter</div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <span class="badge">v1.0.0</span>
+    <span style="font-size:0.8rem;color:var(--muted);">Open Source • MIT</span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── Controls ───────────────────────────────────────── -->
+  <div class="controls">
+
+    <div>
+      <h2>Export Type</h2>
+      <div class="field-row">
+        <div class="field">
+          <label>Output</label>
+          <select id="exportType">
+            <option value="pdf">PDF</option>
+            <option value="image">Image</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Format / Page</label>
+          <select id="pageSize">
+            <option value="auto">Auto (fit element)</option>
+            <option value="a4">A4</option>
+            <option value="a3">A3</option>
+            <option value="letter">Letter</option>
+            <option value="legal">Legal</option>
+            <option value="png">PNG</option>
+            <option value="jpeg">JPEG</option>
+            <option value="webp">WebP</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h2>Options</h2>
+      <div class="field-row" style="margin-bottom:12px;">
+        <div class="field">
+          <label>Scale</label>
+          <input type="number" id="scale" value="2" min="1" max="4" step="0.5" />
+        </div>
+        <div class="field">
+          <label>Quality (0–1)</label>
+          <input type="number" id="quality" value="0.95" min="0.1" max="1" step="0.05" />
+        </div>
+      </div>
+      <div class="field-row" style="margin-bottom:12px;">
+        <div class="field">
+          <label>Orientation</label>
+          <select id="orientation">
+            <option value="portrait">Portrait</option>
+            <option value="landscape">Landscape</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Filename</label>
+          <input type="text" id="filename" value="export.pdf" />
+        </div>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="multiPage" />
+        <label for="multiPage">Multi-page PDF (split long content)</label>
+      </div>
+      <div class="checkbox-row" style="margin-top:10px;">
+        <input type="checkbox" id="doBase64" checked />
+        <label for="doBase64">Convert images to Base64 (fix CORS)</label>
+      </div>
+    </div>
+
+    <div>
+      <h2>Actions</h2>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="runExportAndDownload()">
+          ⬇ Export &amp; Download
+        </button>
+        <button class="btn btn-outline" onclick="runExportOnly()">
+          👁 Preview Blob URL
+        </button>
+      </div>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-label" id="progressLabel">Starting…</div>
+    </div>
+
+    <div>
+      <h2>Output Log</h2>
+      <div class="log" id="log">Ready. Click Export to start.</div>
+    </div>
+
+    <div>
+      <h2>Code Snippet</h2>
+      <div class="code-block" id="codeSnippet"><span class="cm">// Select options above to generate code</span></div>
+    </div>
+
+  </div>
+
+  <!-- ── Preview ──────────────────────────────────────────── -->
+  <div class="preview-panel">
+
+    <div>
+      <h2>Element to export</h2>
+    </div>
+
+    <div id="export-target">
+
+      <div class="doc-header">
+        <div>
+          <div class="doc-title">Quarterly Report<br>Q1 2025</div>
+          <div class="doc-subtitle">Generated by dom-exporter demo</div>
+        </div>
+        <div class="doc-badge">DEMO</div>
+      </div>
+
+      <div class="data-grid">
+        <div class="data-card">
+          <div class="data-card-label">Revenue</div>
+          <div class="data-card-value up">$84,200</div>
+        </div>
+        <div class="data-card">
+          <div class="data-card-label">Expenses</div>
+          <div class="data-card-value down">$31,400</div>
+        </div>
+        <div class="data-card">
+          <div class="data-card-label">Net Profit</div>
+          <div class="data-card-value up">$52,800</div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Units</th>
+            <th>Revenue</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Pro Plan</td>
+            <td>412</td>
+            <td>$41,200</td>
+            <td><span class="status-pill ok">On Track</span></td>
+          </tr>
+          <tr>
+            <td>Team Plan</td>
+            <td>87</td>
+            <td>$26,100</td>
+            <td><span class="status-pill ok">On Track</span></td>
+          </tr>
+          <tr>
+            <td>Enterprise</td>
+            <td>5</td>
+            <td>$15,000</td>
+            <td><span class="status-pill warn">Behind</span></td>
+          </tr>
+          <tr>
+            <td>Free Tier</td>
+            <td>1,840</td>
+            <td>$0</td>
+            <td><span class="status-pill err">No Revenue</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+    </div>
+
+  </div>
+</div>
+
+<!-- Load dom-exporter after page -->
+<script src="../dist/dom-exporter.js"></script>
+
+<script>
+  const log = (msg, isErr = false) => {
+    const el = document.getElementById('log');
+    el.innerHTML += `<div class="${isErr ? 'err' : ''}">${msg}</div>`;
+    el.scrollTop = el.scrollHeight;
+  };
+
+  const onProgress = (step, pct) => {
+    document.getElementById('progressWrap').classList.add('active');
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressLabel').textContent = step + ' (' + pct + '%)';
+  };
+
+  function getOptions() {
+    const type   = document.getElementById('exportType').value;
+    const pgSize = document.getElementById('pageSize').value;
+    const scale  = parseFloat(document.getElementById('scale').value);
+    const q      = parseFloat(document.getElementById('quality').value);
+    const orient = document.getElementById('orientation').value;
+    const fname  = document.getElementById('filename').value || 'export';
+    const multi  = document.getElementById('multiPage').checked;
+    const b64    = document.getElementById('doBase64').checked;
+
+    return { type, pgSize, scale, q, orient, fname, multi, b64 };
+  }
+
+  function buildPdfOpts(o) {
+    return {
+      pageSize: o.pgSize === 'png' || o.pgSize === 'jpeg' || o.pgSize === 'webp' ? 'auto' : o.pgSize,
+      orientation: o.orient,
+      multiPage: o.multi,
+      scale: o.scale,
+      imageQuality: o.q,
+      filename: o.fname.endsWith('.pdf') ? o.fname : o.fname + '.pdf',
+      convertImagesToBase64: o.b64,
+      onProgress,
+    };
+  }
+
+  function buildImgOpts(o) {
+    const fmt = ['png','jpeg','webp'].includes(o.pgSize) ? o.pgSize : 'png';
+    return {
+      format: fmt,
+      scale: o.scale,
+      imageQuality: o.q,
+      filename: o.fname.includes('.') ? o.fname : o.fname + '.' + fmt,
+      convertImagesToBase64: o.b64,
+      onProgress,
+    };
+  }
+
+  async function runExportAndDownload() {
+    const o = getOptions();
+    document.getElementById('log').innerHTML = '';
+    log('Starting export…');
+    const el = document.getElementById('export-target');
+
+    try {
+      let result;
+      if (o.type === 'pdf') {
+        result = await DomExporter.exportToPdf(el, buildPdfOpts(o));
+      } else {
+        result = await DomExporter.exportToImage(el, buildImgOpts(o));
+      }
+      log(`✓ Export complete. Blob size: ${(result.blob.size / 1024).toFixed(1)} KB`);
+      DomExporter.downloadBlob(result.blob, result.filename);
+      log(`✓ Downloaded as: ${result.filename}`);
+    } catch (err) {
+      log('✗ Error: ' + err.message, true);
+    }
+  }
+
+  async function runExportOnly() {
+    const o = getOptions();
+    document.getElementById('log').innerHTML = '';
+    log('Exporting (no download)…');
+    const el = document.getElementById('export-target');
+
+    try {
+      let result;
+      if (o.type === 'pdf') {
+        result = await DomExporter.exportToPdf(el, buildPdfOpts(o));
+      } else {
+        result = await DomExporter.exportToImage(el, buildImgOpts(o));
+      }
+      log(`✓ Blob URL: ${result.dataUrl.substring(0, 60)}…`);
+      log(`Blob size: ${(result.blob.size / 1024).toFixed(1)} KB`);
+      window.open(result.dataUrl, '_blank');
+    } catch (err) {
+      log('✗ Error: ' + err.message, true);
+    }
+  }
+
+  // Update filename extension
+  document.getElementById('exportType').addEventListener('change', function () {
+    const fname = document.getElementById('filename');
+    fname.value = this.value === 'pdf' ? 'export.pdf' : 'export.png';
+    document.getElementById('pageSize').querySelectorAll('option').forEach(opt => {
+      opt.style.display = (this.value === 'image' && ['auto','a4','a3','letter','legal'].includes(opt.value))
+        ? 'none' : (this.value === 'pdf' && ['png','jpeg','webp'].includes(opt.value)) ? 'none' : '';
+    });
+    document.getElementById('pageSize').value = this.value === 'pdf' ? 'auto' : 'png';
+  });
+
+  // Live code snippet
+  function updateSnippet() {
+    const o = getOptions();
+    const isPdf = o.type === 'pdf';
+    const optsStr = isPdf
+      ? `{\n  pageSize: '${o.pgSize}',\n  orientation: '${o.orient}',\n  multiPage: ${o.multi},\n  scale: ${o.scale},\n  imageQuality: ${o.q},\n  filename: '${o.fname}',\n}`
+      : `{\n  format: '${o.pgSize}',\n  scale: ${o.scale},\n  imageQuality: ${o.q},\n  filename: '${o.fname}',\n}`;
+
+    const fn = isPdf ? 'exportToPdf' : 'exportToImage';
+
+    document.getElementById('codeSnippet').innerHTML =
+      `<span class="kw">const</span> result = <span class="kw">await</span> DomExporter.<span class="fn">${fn}</span>(\n  element,\n  ${optsStr.replace(/\n/g,'\n  ')}\n);\n\nDomExporter.<span class="fn">downloadBlob</span>(result.blob, result.filename);`;
+  }
+
+  document.querySelectorAll('select, input').forEach(el => {
+    el.addEventListener('change', updateSnippet);
+    el.addEventListener('input', updateSnippet);
+  });
+  updateSnippet();
+</script>
+
+</body>
+</html>
